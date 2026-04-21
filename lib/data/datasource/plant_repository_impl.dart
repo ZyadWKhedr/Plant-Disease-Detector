@@ -7,7 +7,7 @@ import 'package:plant_disease_detector/domain/entities/detection_results.dart';
 import 'package:plant_disease_detector/domain/repositories/plant_repository.dart';
 
 class PlantRepositoryImpl implements PlantRepository {
-  final String apiUrl = "http://10.0.2.2:5000/predict";
+final String apiUrl = "http://10.0.2.2:5000/predict";
 
   @override
   Future<DetectionResults> detectDisease(File image) async {
