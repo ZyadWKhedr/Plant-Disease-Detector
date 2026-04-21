@@ -7,7 +7,9 @@ import 'package:plant_disease_detector/domain/entities/detection_results.dart';
 import 'package:plant_disease_detector/domain/repositories/plant_repository.dart';
 
 class PlantRepositoryImpl implements PlantRepository {
-final String apiUrl = "http://10.0.2.2:5000/predict";
+  // Use your specific Hugging Face Space URL
+  final String apiUrl =
+      "https://zyadwael005-plant-disease-detector.hf.space/run/predict";
 
   @override
   Future<DetectionResults> detectDisease(File image) async {
