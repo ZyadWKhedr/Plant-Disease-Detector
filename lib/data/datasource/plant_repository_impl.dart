@@ -1,35 +1,58 @@
 import 'dart:convert';
 import 'dart:io';
-
 import 'package:http/http.dart' as http;
-import 'package:plant_disease_detector/data/models/detection_result_model.dart';
-import 'package:plant_disease_detector/domain/entities/detection_results.dart';
-import 'package:plant_disease_detector/domain/repositories/plant_repository.dart';
+import '../../domain/entities/detection_results.dart';
+import '../../domain/repositories/plant_repository.dart';
 
 class PlantRepositoryImpl implements PlantRepository {
-  // Use your specific Hugging Face Space URL
   final String apiUrl =
-      "https://zyadwael005-plant-disease-detector.hf.space/run/predict";
+      "https://zyadwael005-plant-disease-detector.hf.space/+/api/predict";
 
   @override
   Future<DetectionResults> detectDisease(File image) async {
     try {
-      var request = http.MultipartRequest('POST', Uri.parse(apiUrl));
+      // 1. Convert to Base64
+      final bytes = await image.readAsBytes();
+      final String base64Image = base64Encode(bytes);
 
-      // Attach the image file
-      request.files.add(await http.MultipartFile.fromPath('file', image.path));
+      // 2. Prepare the Gradio JSON payload
+      // Gradio expects a 'data' array. The image needs the data-uri prefix.
+      final Map<String, dynamic> payload = {
+        "data": ["data:image/jpeg;base64,$base64Image"],
+      };
 
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
+      // 3. Send via standard POST
+      // Inside your PlantRepositoryImpl
+      final response = await http
+          .post(
+            Uri.parse(apiUrl),
+            headers: {"Content-Type": "application/json"},
+            body: jsonEncode({
+              "data": ["data:image/jpeg;base64,$base64Image"],
+            }),
+          )
+          .timeout(
+            const Duration(seconds: 15),
+          ); // Reduce from 45 to 15 for testing
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(response.body);
-        return DetectionResultModel.fromJson(data);
+
+        // Gradio response check
+        if (data.containsKey('data') && data['data'].isNotEmpty) {
+          final String result = data['data'][0];
+          return DetectionResults(diseaseName: result);
+        } else {
+          throw Exception("Unexpected response format from Hugging Face");
+        }
       } else {
+        // Log the body to see why it failed (e.g., Space sleeping)
+        print("Server Error Body: ${response.body}");
         throw Exception("Server Error: ${response.statusCode}");
       }
     } catch (e) {
-      throw Exception("Failed to connect to server: $e");
+      print("Flutter Error: $e");
+      throw Exception("Connection Failed: $e");
     }
   }
 }
